@@ -40,6 +40,7 @@ export const CustomerLandingView: React.FC<CustomerLandingViewProps> = ({
   const [messages, setMessages] = useState<ChatMessageItem[]>([]);
   const [isTyping, setIsTyping] = useState(false);
   const [showSystemNotice, setShowSystemNotice] = useState(false);
+  const [showCtaCard, setShowCtaCard] = useState(false);
   const [quickInput, setQuickInput] = useState('');
   const [isDispatching, setIsDispatching] = useState(false);
   const [timestampLabel, setTimestampLabel] = useState(() =>
@@ -91,6 +92,7 @@ export const CustomerLandingView: React.FC<CustomerLandingViewProps> = ({
     clearTimers();
     setMessages([]);
     setShowSystemNotice(false);
+    setShowCtaCard(false);
     setTimestampLabel(
       new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     );
@@ -101,6 +103,7 @@ export const CustomerLandingView: React.FC<CustomerLandingViewProps> = ({
         : [{ text: 'Hello. How may I help you?', includeLink: false }];
 
     let delayAccumulator = 0;
+    let lastMessageAt = 0;
     const stepDelay = 800;
 
     sourceBubbles.forEach((bubble, idx) => {
@@ -110,6 +113,7 @@ export const CustomerLandingView: React.FC<CustomerLandingViewProps> = ({
       timersRef.current.push(typingTimer);
 
       delayAccumulator += stepDelay;
+      lastMessageAt = delayAccumulator;
 
       const messageTimer = window.setTimeout(() => {
         setIsTyping(false);
@@ -130,6 +134,11 @@ export const CustomerLandingView: React.FC<CustomerLandingViewProps> = ({
 
       delayAccumulator += 260;
     });
+
+    const ctaRevealTimer = window.setTimeout(() => {
+      setShowCtaCard(true);
+    }, lastMessageAt + 1000);
+    timersRef.current.push(ctaRevealTimer);
   };
 
   useEffect(() => {
@@ -414,32 +423,34 @@ export const CustomerLandingView: React.FC<CustomerLandingViewProps> = ({
                 {timestampLabel}
               </div>
 
-              <div className="bg-white rounded-2xl p-4 shadow-2xs border border-slate-200/80">
-                {campaign.welcomeCardText && (
-                  <div className="flex items-start gap-2.5 mb-3.5">
-                    <div
-                      className="w-6 h-6 rounded-full text-white flex items-center justify-center shrink-0 mt-0.5"
-                      style={{ backgroundColor: brandColor }}
-                    >
-                      <User className="w-3.5 h-3.5" />
+              {showCtaCard && (
+                <div className="bg-white rounded-2xl p-4 shadow-2xs border border-slate-200/80 animate-msg">
+                  {campaign.welcomeCardText && (
+                    <div className="flex items-start gap-2.5 mb-3.5">
+                      <div
+                        className="w-6 h-6 rounded-full text-white flex items-center justify-center shrink-0 mt-0.5"
+                        style={{ backgroundColor: brandColor }}
+                      >
+                        <User className="w-3.5 h-3.5" />
+                      </div>
+                      <p className="text-xs sm:text-[13px] text-slate-700 leading-relaxed font-medium">
+                        {campaign.welcomeCardText}
+                      </p>
                     </div>
-                    <p className="text-xs sm:text-[13px] text-slate-700 leading-relaxed font-medium">
-                      {campaign.welcomeCardText}
-                    </p>
-                  </div>
-                )}
+                  )}
 
-                <a
-                  href={attributedDestUrl}
-                  onClick={handleCtaAction}
-                  className="w-full py-3 px-5 rounded-xl text-white font-semibold text-sm text-center flex items-center justify-center gap-2 shadow-md hover:opacity-95 active:scale-[0.98] transition-all cursor-pointer"
-                  style={{ backgroundColor: brandColor }}
-                >
-                  <span>
-                    {isDispatching ? 'Connecting...' : campaign.ctaLabel || 'Start the chat'}
-                  </span>
-                </a>
-              </div>
+                  <a
+                    href={attributedDestUrl}
+                    onClick={handleCtaAction}
+                    className="w-full py-3 px-5 rounded-xl text-white font-semibold text-sm text-center flex items-center justify-center gap-2 shadow-md hover:opacity-95 active:scale-[0.98] transition-all cursor-pointer"
+                    style={{ backgroundColor: brandColor }}
+                  >
+                    <span>
+                      {isDispatching ? 'Connecting...' : campaign.ctaLabel || 'Start the chat'}
+                    </span>
+                  </a>
+                </div>
+              )}
 
               <form
                 onSubmit={handleQuickReplySubmit}

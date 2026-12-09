@@ -1,0 +1,1567 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>LiveSupport - Link Generator &amp; Chat Portal</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        lc: {
+                            blue: '#1D5CE6',
+                            blueHover: '#1749B8',
+                            slate: '#0F172A'
+                        }
+                    },
+                    boxShadow: {
+                        'widget': '0 24px 60px -12px rgba(15, 23, 42, 0.16), 0 4px 20px -4px rgba(15, 23, 42, 0.06)',
+                        'pill': '0 8px 24px -4px rgba(15, 23, 42, 0.08)',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            -webkit-font-smoothing: antialiased;
+        }
+        /* LiveChat-inspired soft blue/lavender gradient on right panel */
+        .livechat-gradient {
+            background-color: #dbeafe;
+            background-image: 
+                radial-gradient(at 15% 15%, rgba(147, 197, 253, 0.8) 0px, transparent 55%),
+                radial-gradient(at 85% 20%, rgba(196, 181, 253, 0.55) 0px, transparent 50%),
+                radial-gradient(at 75% 85%, rgba(125, 211, 252, 0.75) 0px, transparent 55%),
+                radial-gradient(at 20% 85%, rgba(224, 242, 254, 0.92) 0px, transparent 50%);
+        }
+        /* Typing indicator animation */
+        .typing-dot {
+            animation: typingBounce 1.4s infinite ease-in-out both;
+        }
+        .typing-dot:nth-child(1) { animation-delay: -0.32s; }
+        .typing-dot:nth-child(2) { animation-delay: -0.16s; }
+        @keyframes typingBounce {
+            0%, 80%, 100% { transform: scale(0.6); opacity: 0.4; }
+            40% { transform: scale(1); opacity: 1; }
+        }
+        /* Message fade-in slide up */
+        @keyframes msgIn {
+            from { opacity: 0; transform: translateY(10px) scale(0.98); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        .animate-msg {
+            animation: msgIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    </style>
+</head>
+<body class="min-h-screen bg-slate-50 text-slate-800 overflow-x-hidden">
+
+    <!-- ===================================================================== -->
+    <!-- INITIAL LOADING SCREEN                                                -->
+    <!-- ===================================================================== -->
+    <div id="app-loader" class="fixed inset-0 bg-white z-50 flex flex-col items-center justify-center gap-3">
+        <div class="w-11 h-11 rounded-2xl bg-[#1D5CE6] text-white flex items-center justify-center shadow-lg animate-pulse">
+            <i data-lucide="message-square" class="w-6 h-6"></i>
+        </div>
+        <p class="text-sm font-semibold text-slate-600">Connecting to Support Portal...</p>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODE 1: PUBLIC CUSTOMER LIVECHAT VIEW (?c=campaignId or Preview Mode) -->
+    <!-- ===================================================================== -->
+    <div id="customer-view" class="hidden min-h-screen bg-white flex flex-col">
+        <!-- Optional Floating Back-to-Admin Banner (ONLY shown when testing via "Preview as Customer" from Dashboard) -->
+        <div id="preview-mode-bar" class="hidden bg-slate-900 text-white px-4 py-2 text-xs flex items-center justify-between sticky top-0 z-40">
+            <div class="flex items-center gap-2">
+                <span class="px-2 py-0.5 rounded bg-amber-500 text-slate-950 font-bold uppercase text-[10px]">Customer Preview Mode</span>
+                <span class="text-slate-300 hidden sm:inline">Visitors opening your generated link will only see this clean page without this top bar.</span>
+            </div>
+            <button onclick="exitCustomerPreview()" class="px-3 py-1 rounded-lg bg-white text-slate-900 font-bold hover:bg-slate-100 transition-colors cursor-pointer flex items-center gap-1">
+                <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
+                <span>Back to Dashboard</span>
+            </button>
+        </div>
+
+        <!-- Subtle Top Brand Bar (Matches direct.lc.chat clean aesthetic) -->
+        <header class="w-full bg-white border-b border-slate-100">
+            <div class="max-w-7xl mx-auto px-4 sm:px-8 h-14 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <div id="cust-top-icon" class="w-8 h-8 rounded-lg bg-[#1D5CE6] flex items-center justify-center text-white shadow-xs">
+                        <i data-lucide="message-square" class="w-4 h-4"></i>
+                    </div>
+                    <div class="leading-tight">
+                        <span id="cust-brand-name" class="font-bold text-slate-900 text-sm tracking-tight">LiveChat</span>
+                        <span class="block text-[10px] text-slate-400 font-medium">powered by SupportDesk</span>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2 text-xs text-slate-500 font-medium">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                    <span>Support Online</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Split Screen Layout -->
+        <main class="flex-1 grid grid-cols-1 lg:grid-cols-12">
+            <!-- LEFT PANEL: Clean Editorial Welcome (Hidden on very small mobile if desired, or stacked neatly) -->
+            <section class="lg:col-span-6 bg-white flex flex-col justify-center px-6 py-8 sm:px-12 lg:px-20 xl:px-24 order-2 lg:order-1">
+                <div class="max-w-md mx-auto lg:mx-0 w-full">
+                    <div id="cust-hero-icon" class="w-16 h-16 rounded-full bg-[#1D5CE6] flex items-center justify-center text-white shadow-lg shadow-blue-600/20 mb-7">
+                        <i data-lucide="message-square" class="w-8 h-8"></i>
+                    </div>
+
+                    <p id="cust-eyebrow" class="text-xs font-semibold tracking-widest text-slate-500 uppercase mb-3">
+                        CHAT WITH OUR SUPPORT TEAM
+                    </p>
+
+                    <h1 id="cust-headline" class="text-4xl sm:text-5xl font-extrabold text-slate-900 tracking-tight mb-5">
+                        Hello!
+                    </h1>
+
+                    <p id="cust-subtext" class="text-base sm:text-lg text-slate-600 leading-relaxed">
+                        Get instant, personalized support with our live chat feature. Get answers to your questions by interacting with the chat box.
+                    </p>
+                </div>
+            </section>
+
+            <!-- RIGHT PANEL: Soft Blue Gradient + Floating LiveChat Card -->
+            <section class="lg:col-span-6 livechat-gradient flex flex-col items-center justify-center p-4 sm:p-8 lg:p-10 order-1 lg:order-2 min-h-[600px]">
+                <div class="w-full max-w-[390px] bg-[#F8FAFC] rounded-[28px] shadow-widget border border-white/80 overflow-hidden flex flex-col justify-between min-h-[560px] sm:min-h-[600px]">
+                    
+                    <!-- Top Card Bar + Floating Agent Pill -->
+                    <div class="p-4 pb-2">
+                        <div class="flex items-center justify-between text-slate-500 mb-2">
+                            <button onclick="replayCustomerChat()" title="Replay Chat" class="p-2 rounded-full hover:bg-slate-200/70 transition-colors cursor-pointer">
+                                <i data-lucide="arrow-left" class="w-4 h-4"></i>
+                            </button>
+                            <button onclick="replayCustomerChat()" title="Restart Conversation" class="p-2 rounded-full hover:bg-slate-200/70 transition-colors cursor-pointer">
+                                <i data-lucide="more-horizontal" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+
+                        <!-- Agent Pill -->
+                        <div class="mx-auto w-fit max-w-[270px] bg-white rounded-2xl shadow-pill border border-slate-100 px-4 py-2.5 flex items-center gap-3">
+                            <div class="relative shrink-0">
+                                <div id="cust-agent-avatar" class="w-10 h-10 rounded-full bg-[#1D5CE6] text-white flex items-center justify-center font-bold text-sm">
+                                    <i data-lucide="headset" class="w-5 h-5"></i>
+                                </div>
+                                <span class="absolute -top-0.5 -right-0.5 w-3 h-3 rounded-full bg-emerald-500 ring-2 ring-white"></span>
+                            </div>
+                            <div class="min-w-0">
+                                <div id="cust-agent-name" class="text-sm font-bold text-slate-900 truncate">Agent Kim</div>
+                                <div id="cust-agent-title" class="text-xs text-slate-500 truncate">Product Expert</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Auto-Reply Messages Stream -->
+                    <div id="cust-messages-box" class="flex-1 px-4 py-3 space-y-3 overflow-y-auto flex flex-col">
+                        <!-- Messages injected sequentially via JS -->
+                    </div>
+
+                    <!-- Bottom Welcome Card + CTA Button + Optional Quick Reply Input -->
+                    <div class="p-4 pt-2 space-y-2.5">
+                        <!-- Timestamp -->
+                        <div id="cust-timestamp" class="text-center text-[11px] font-medium text-slate-400">
+                            10:58 AM
+                        </div>
+
+                        <!-- Welcome Card with Primary CTA Button -->
+                        <div class="bg-white rounded-2xl p-4 shadow-xs border border-slate-200/80">
+                            <div class="flex items-start gap-2.5 mb-3.5">
+                                <div id="cust-mini-badge" class="w-6 h-6 rounded-full bg-[#1D5CE6] text-white flex items-center justify-center shrink-0 mt-0.5">
+                                    <i data-lucide="user" class="w-3.5 h-3.5"></i>
+                                </div>
+                                <p id="cust-welcome-card-text" class="text-xs sm:text-[13px] text-slate-700 leading-relaxed font-medium">
+                                    Welcome! Tap the button below to continue.
+                                </p>
+                            </div>
+
+                            <!-- Main Action Button (Start the chat / Install / Sign Up / Get App) -->
+                            <a id="cust-cta-btn" href="#" onclick="handleCustomerCtaClick(event)"
+                               class="w-full py-3 px-5 rounded-xl bg-[#1D5CE6] hover:opacity-95 active:scale-[0.98] text-white font-semibold text-sm text-center flex items-center justify-center gap-2 shadow-md transition-all cursor-pointer">
+                                <span id="cust-cta-label">Start the chat</span>
+                            </a>
+                        </div>
+
+                        <!-- Optional Quick Message Input for Interactive Chat -->
+                        <form onsubmit="handleVisitorSendMessage(event)" class="flex items-center gap-1.5 bg-white rounded-xl border border-slate-200 px-3 py-1.5 shadow-2xs">
+                            <input type="text" id="cust-quick-input" placeholder="Write a message..." 
+                                   class="flex-1 text-xs bg-transparent focus:outline-none text-slate-700 placeholder:text-slate-400">
+                            <button type="submit" id="cust-quick-send-btn" class="p-1.5 rounded-lg text-[#1D5CE6] hover:bg-blue-50 transition-colors cursor-pointer">
+                                <i data-lucide="send" class="w-3.5 h-3.5"></i>
+                            </button>
+                        </form>
+
+                        <div class="text-center text-[11px] text-slate-400 font-medium pt-0.5">
+                            Powered by <span class="font-semibold text-slate-500">LiveSupport</span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODE 2: ADMIN LINK GENERATOR & CAMPAIGN MANAGER DASHBOARD             -->
+    <!-- ===================================================================== -->
+    <div id="admin-view" class="hidden min-h-screen flex flex-col">
+        <!-- Top Navigation Bar -->
+        <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-xl bg-[#1D5CE6] text-white flex items-center justify-center shadow-sm">
+                        <i data-lucide="link-2" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h1 class="font-bold text-slate-900 text-base sm:text-lg tracking-tight">LiveChat Link Generator</h1>
+                            <span class="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Cloud Sync Active
+                            </span>
+                        </div>
+                        <p class="text-xs text-slate-500 hidden sm:block">Create auto-reply support links with Meta Pixel conversion tracking</p>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-2.5">
+                    <button onclick="openCampaignEditor(null)" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#1D5CE6] hover:bg-[#1749B8] active:scale-[0.98] text-white text-xs sm:text-sm font-semibold shadow-sm transition-all cursor-pointer">
+                        <i data-lucide="plus" class="w-4 h-4"></i>
+                        <span>Create New Link</span>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Dashboard Main Content -->
+        <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+            
+            <!-- Hosting / Domain Notice Banner (Helpful if running inside iframe or localhost) -->
+            <div id="domain-notice" class="hidden bg-amber-50 border border-amber-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="flex items-start gap-3">
+                    <i data-lucide="info" class="w-5 h-5 text-amber-600 shrink-0 mt-0.5"></i>
+                    <div class="text-xs text-amber-900 leading-relaxed">
+                        <span class="font-bold">Tip para sa Meta Ads:</span> Kapag na-deploy mo na ang file na ito sa sarili mong domain (e.g. Vercel, Netlify, o Cloudflare Pages), lahat ng generated links mo ay automatic gagamit ng iyong live domain URL at gagana sa lahat ng devices!
+                    </div>
+                </div>
+            </div>
+
+            <!-- Stats Overview Cards -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-2xs">
+                    <div class="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase tracking-wider mb-2">
+                        <span>Total Generated Links</span>
+                        <div class="w-8 h-8 rounded-lg bg-blue-50 text-[#1D5CE6] flex items-center justify-center">
+                            <i data-lucide="link" class="w-4 h-4"></i>
+                        </div>
+                    </div>
+                    <div id="stat-total-links" class="text-3xl font-extrabold text-slate-900">0</div>
+                    <div class="text-xs text-slate-400 mt-1">Active shareable chat URLs</div>
+                </div>
+
+                <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-2xs">
+                    <div class="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase tracking-wider mb-2">
+                        <span>Total Link Views (PageViews)</span>
+                        <div class="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
+                            <i data-lucide="eye" class="w-4 h-4"></i>
+                        </div>
+                    </div>
+                    <div id="stat-total-views" class="text-3xl font-extrabold text-slate-900">0</div>
+                    <div class="text-xs text-slate-400 mt-1">Visitors who opened your links</div>
+                </div>
+
+                <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-2xs">
+                    <div class="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase tracking-wider mb-2">
+                        <span>Total CTA Conversions</span>
+                        <div class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                            <i data-lucide="mouse-pointer-click" class="w-4 h-4"></i>
+                        </div>
+                    </div>
+                    <div id="stat-total-clicks" class="text-3xl font-extrabold text-slate-900">0</div>
+                    <div class="text-xs text-slate-400 mt-1">Button clicks + Meta Pixel fires</div>
+                </div>
+            </div>
+
+            <!-- Campaigns / Generated Links List -->
+            <div class="bg-white rounded-2xl border border-slate-200/80 shadow-2xs overflow-hidden">
+                <div class="px-6 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h2 class="text-base font-bold text-slate-900">Your Generated Chat Links</h2>
+                        <p class="text-xs text-slate-500">Copy any generated link below to share on Facebook, Messenger, or Meta Ads.</p>
+                    </div>
+                    <div class="relative w-full sm:w-64">
+                        <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                        <input type="text" id="search-campaigns" oninput="renderCampaignList()" placeholder="Search campaign or ID..."
+                               class="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                </div>
+
+                <!-- Empty State (Shown when 0 campaigns exist) -->
+                <div id="empty-campaigns-state" class="hidden p-12 text-center max-w-md mx-auto space-y-4">
+                    <div class="w-14 h-14 rounded-2xl bg-blue-50 text-[#1D5CE6] flex items-center justify-center mx-auto">
+                        <i data-lucide="sparkles" class="w-7 h-7"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-base font-bold text-slate-900">Wala ka pang generated link</h3>
+                        <p class="text-xs text-slate-500 mt-1 leading-relaxed">
+                            Gumawa ng bagong LiveChat link na may sariling auto-reply, custom button ("Start the chat", "Install", "Sign Up", "Get App"), at Meta Pixel ID.
+                        </p>
+                    </div>
+                    <div class="flex flex-col sm:flex-row items-center justify-center gap-2.5 pt-2">
+                        <button onclick="openCampaignEditor(null)" class="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-[#1D5CE6] hover:bg-[#1749B8] text-white text-xs font-semibold shadow-sm cursor-pointer">
+                            + Create First Link
+                        </button>
+                        <button onclick="seedSampleCampaign()" class="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer">
+                            Load Sample Link (20036233)
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Campaigns Grid / Table -->
+                <div id="campaigns-container" class="divide-y divide-slate-100">
+                    <!-- Campaign rows injected dynamically -->
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- SLIDE-OVER CAMPAIGN BUILDER & LIVE PREVIEW MODAL                      -->
+    <!-- ===================================================================== -->
+    <div id="editor-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden flex items-center justify-center p-0 sm:p-4 lg:p-6">
+        <div class="bg-white w-full h-full sm:h-[92vh] max-w-6xl sm:rounded-3xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden">
+            
+            <!-- Modal Header -->
+            <div class="px-5 sm:px-6 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between shrink-0">
+                <div class="flex items-center gap-3">
+                    <div class="w-8 h-8 rounded-xl bg-[#1D5CE6] text-white flex items-center justify-center">
+                        <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
+                    </div>
+                    <div>
+                        <h2 id="editor-modal-title" class="text-base font-bold text-slate-900">Create New Support Link</h2>
+                        <p class="text-xs text-slate-500">Customize auto-replies, CTA button, redirect URL &amp; Meta Pixel</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="saveCampaign()" id="save-campaign-btn" class="px-4 py-2 rounded-xl bg-[#1D5CE6] hover:bg-[#1749B8] active:scale-[0.98] text-white text-xs sm:text-sm font-semibold shadow-sm flex items-center gap-1.5 transition-all cursor-pointer">
+                        <i data-lucide="check" class="w-4 h-4"></i>
+                        <span>Save &amp; Generate Link</span>
+                    </button>
+                    <button onclick="closeCampaignEditor()" class="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 transition-colors cursor-pointer">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Modal Body: Left Form + Right Live Phone Preview -->
+            <div class="flex-1 grid grid-cols-1 lg:grid-cols-12 overflow-hidden">
+                
+                <!-- LEFT: Configuration Form -->
+                <div class="lg:col-span-7 overflow-y-auto p-5 sm:p-6 space-y-6 border-r border-slate-200">
+                    
+                    <!-- 1. Generated Link & Slug Settings -->
+                    <div class="bg-slate-50 border border-slate-200/90 rounded-2xl p-4 space-y-3.5">
+                        <div class="flex items-center justify-between">
+                            <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+                                <i data-lucide="link-2" class="w-4 h-4 text-[#1D5CE6]"></i>
+                                <span>1. Link ID &amp; Campaign Name</span>
+                            </h3>
+                            <span id="editor-mode-badge" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-blue-100 text-blue-700">New Link</span>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Campaign Label (Internal)</label>
+                                <input type="text" id="form-campaign-name" placeholder="e.g. FB Ads Promo 399" oninput="updateEditorPreview()"
+                                       class="w-full px-3.5 py-2 text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Link Slug / ID (e.g. 20036233)</label>
+                                <div class="flex gap-1.5">
+                                    <input type="text" id="form-slug" placeholder="20036233" oninput="sanitizeSlugInput()"
+                                           class="w-full px-3.5 py-2 text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono">
+                                    <button type="button" onclick="regenerateRandomSlug()" title="Generate 8-digit ID" class="px-3 py-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-100 text-slate-600 text-xs font-semibold shrink-0 cursor-pointer">
+                                        <i data-lucide="dices" class="w-4 h-4"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Live Generated URL Preview Box -->
+                        <div class="bg-white border border-slate-200 rounded-xl p-2.5 flex items-center justify-between gap-2">
+                            <div class="min-w-0 flex-1">
+                                <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Generated Shareable Link</div>
+                                <div id="form-generated-url" class="text-xs font-mono text-[#1D5CE6] truncate">...</div>
+                            </div>
+                            <button type="button" onclick="copyTextToClipboard(document.getElementById('form-generated-url').textContent, 'Link copied!')" 
+                                    class="px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-[#1D5CE6] text-xs font-semibold shrink-0 cursor-pointer">
+                                Copy
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 2. CTA Button, Destination Link & Meta Pixel Integration (Unified Card) -->
+                    <div class="bg-blue-50/70 border-2 border-blue-200 rounded-2xl p-4 sm:p-5 space-y-4 shadow-2xs">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+                                <span class="w-6 h-6 rounded-lg bg-[#1D5CE6] text-white flex items-center justify-center text-xs font-bold shadow-2xs">∞</span>
+                                <span>2. CTA Button, Link &amp; Meta Pixel Tracking</span>
+                            </h3>
+                            <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-blue-100 text-[#1D5CE6]">Button-Level Audience Tracking</span>
+                        </div>
+                        
+                        <!-- Button Presets -->
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Quick Button Presets (Palitan ang Button Label)</label>
+                            <div class="flex flex-wrap gap-2">
+                                <button type="button" onclick="applyCtaPreset('Start the chat')" class="px-3 py-1.5 text-xs font-semibold rounded-lg border border-blue-200 bg-white hover:bg-[#1D5CE6] hover:text-white text-slate-700 transition-colors cursor-pointer">Start the chat</button>
+                                <button type="button" onclick="applyCtaPreset('Install')" class="px-3 py-1.5 text-xs font-semibold rounded-lg border border-blue-200 bg-white hover:bg-[#1D5CE6] hover:text-white text-slate-700 transition-colors cursor-pointer">Install</button>
+                                <button type="button" onclick="applyCtaPreset('Sign Up')" class="px-3 py-1.5 text-xs font-semibold rounded-lg border border-blue-200 bg-white hover:bg-[#1D5CE6] hover:text-white text-slate-700 transition-colors cursor-pointer">Sign Up</button>
+                                <button type="button" onclick="applyCtaPreset('Get App')" class="px-3 py-1.5 text-xs font-semibold rounded-lg border border-blue-200 bg-white hover:bg-[#1D5CE6] hover:text-white text-slate-700 transition-colors cursor-pointer">Get App</button>
+                            </div>
+                        </div>
+
+                        <!-- Button Text & Accent Color -->
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <div class="sm:col-span-2">
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Button Label (Custom or Preset)</label>
+                                <input type="text" id="form-cta-label" value="Start the chat" oninput="updateEditorPreview()"
+                                       class="w-full px-3.5 py-2 text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Button &amp; Theme Color</label>
+                                <div class="flex items-center gap-2">
+                                    <input type="color" id="form-brand-color" value="#1D5CE6" oninput="updateEditorPreview()"
+                                           class="h-9 w-12 rounded-lg border border-slate-300 cursor-pointer p-0.5 bg-white">
+                                    <span id="form-color-hex" class="text-xs font-mono text-slate-600">#1D5CE6</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Button Destination URL -->
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1 flex items-center justify-between">
+                                <span>Button Destination Link (Redirect URL pag-click ng button)</span>
+                                <span class="text-[10px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">Auto-forwards fbclid &amp; UTMs</span>
+                            </label>
+                            <input type="url" id="form-redirect-url" placeholder="https://your-app-or-offer-link.com" oninput="updateEditorPreview()"
+                                   class="w-full px-3.5 py-2 text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono">
+                        </div>
+
+                        <!-- Meta Pixel Directly Attached to the Button -->
+                        <div class="bg-white rounded-xl border border-blue-200/90 p-3.5 space-y-3">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                                    <i data-lucide="target" class="w-3.5 h-3.5 text-[#1D5CE6]"></i>
+                                    Meta Pixel Attached to This Button
+                                </span>
+                                <span class="text-[10px] text-slate-400 font-medium">Optimizes Ad Delivery</span>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1">Button Meta Pixel ID (15-16 digits)</label>
+                                    <input type="text" id="form-pixel-id" placeholder="e.g. 123456789012345" oninput="updateEditorPreview()"
+                                           class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1">Button Click Conversion Event</label>
+                                    <select id="form-pixel-event" onchange="toggleCustomEventInput(); updateEditorPreview();" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                        <option value="Lead">Lead (Recommended for Chat/Sign Up)</option>
+                                        <option value="CompleteRegistration">CompleteRegistration</option>
+                                        <option value="InitiateCheckout">InitiateCheckout</option>
+                                        <option value="Purchase">Purchase</option>
+                                        <option value="Subscribe">Subscribe</option>
+                                        <option value="Contact">Contact</option>
+                                        <option value="Custom">Custom Event Name...</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <!-- Optional Custom Event Name Row -->
+                            <div id="custom-pixel-event-row" class="hidden">
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Custom Meta Event Name</label>
+                                <input type="text" id="form-custom-pixel-event" placeholder="e.g. AppInstallClick or ClaimBonus" oninput="updateEditorPreview()"
+                                       class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono">
+                            </div>
+
+                            <!-- Optional Value, Currency & Redirect Delay -->
+                            <div class="grid grid-cols-3 gap-2.5 pt-1">
+                                <div>
+                                    <label class="block text-[11px] font-semibold text-slate-600 mb-1">Event Value (Opt.)</label>
+                                    <input type="number" step="0.01" id="form-pixel-value" placeholder="0.00" oninput="updateEditorPreview()"
+                                           class="w-full px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono">
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-semibold text-slate-600 mb-1">Currency</label>
+                                    <select id="form-pixel-currency" onchange="updateEditorPreview()" class="w-full px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono">
+                                        <option value="PHP">PHP</option>
+                                        <option value="USD">USD</option>
+                                        <option value="SGD">SGD</option>
+                                        <option value="MYR">MYR</option>
+                                        <option value="IDR">IDR</option>
+                                        <option value="THB">THB</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-semibold text-slate-600 mb-1">Fire Delay (ms)</label>
+                                    <input type="number" min="100" max="2000" step="50" id="form-pixel-delay" value="350" oninput="updateEditorPreview()"
+                                           class="w-full px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono">
+                                </div>
+                            </div>
+
+                            <p class="text-[11px] text-slate-500 leading-relaxed">
+                                Pag-click ng visitor sa button, magfi-fire agad ang <code class="bg-slate-100 px-1 rounded border text-slate-700">fbq('track', ...)</code> at hihintayin ang dispatch bago mag-redirect para sigurado na makuha ni Meta ang right audience!
+                            </p>
+                        </div>
+
+                        <!-- Bottom Card Message Above Button -->
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Bottom Card Message (Nasa taas mismo ng button)</label>
+                            <textarea id="form-welcome-card" rows="2" oninput="updateEditorPreview()"
+                                      class="w-full px-3.5 py-2 text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500">Welcome to nustar for new player you will get free 399</textarea>
+                        </div>
+                    </div>
+
+                    <!-- 3. Auto-Reply Chat Sequence -->
+                    <div class="space-y-3.5 border-b border-slate-200 pb-6">
+                        <div class="flex items-center justify-between">
+                            <h3 class="text-sm font-bold text-slate-900">3. Agent &amp; Auto-Reply Chat Bubbles</h3>
+                            <button type="button" onclick="addAutoReplyBubble()" class="text-xs font-semibold text-[#1D5CE6] hover:underline flex items-center gap-1 cursor-pointer">
+                                <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i> Add Bubble
+                            </button>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Agent Name</label>
+                                <input type="text" id="form-agent-name" value="Agent Kim" oninput="updateEditorPreview()"
+                                       class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Agent Title</label>
+                                <input type="text" id="form-agent-title" value="Product Expert" oninput="updateEditorPreview()"
+                                       class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            </div>
+                        </div>
+
+                        <!-- Dynamic List of Auto-Reply Bubbles -->
+                        <div id="form-bubbles-list" class="space-y-2.5">
+                            <!-- Bubbles rendered here -->
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">System Status Notice (Optional, e.g. inactivity text)</label>
+                            <input type="text" id="form-system-notice" placeholder="e.g. Chat ended automatically due to your inactivity. Feel free to start it again." oninput="updateEditorPreview()"
+                                   class="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        </div>
+                    </div>
+
+                    <!-- 4. Left Landing Page Text -->
+                    <div class="space-y-3">
+                        <h3 class="text-sm font-bold text-slate-900">4. Left Landing Page Branding</h3>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Brand Name</label>
+                                <input type="text" id="form-brand-name" value="LiveChat" oninput="updateEditorPreview()"
+                                       class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Eyebrow Tag</label>
+                                <input type="text" id="form-eyebrow" value="CHAT WITH OUR SUPPORT TEAM" oninput="updateEditorPreview()"
+                                       class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <!-- RIGHT: Live Interactive Phone Card Preview + Button/Pixel Tester -->
+                <div class="hidden lg:flex lg:col-span-5 livechat-gradient flex-col items-center justify-between p-5 overflow-y-auto gap-4">
+                    <div class="text-xs font-bold uppercase tracking-wider text-slate-700/80 flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-emerald-500"></span> Interactive Widget &amp; Pixel Tester
+                    </div>
+
+                    <div class="w-full max-w-[350px] bg-[#F8FAFC] rounded-[26px] shadow-widget border border-white/80 overflow-hidden flex flex-col justify-between min-h-[430px]">
+                        <div class="p-3.5 pb-1">
+                            <div class="mx-auto w-fit max-w-[240px] bg-white rounded-2xl shadow-pill border border-slate-100 px-3.5 py-2 flex items-center gap-2.5">
+                                <div class="relative shrink-0">
+                                    <div id="prev-agent-avatar" class="w-9 h-9 rounded-full bg-[#1D5CE6] text-white flex items-center justify-center">
+                                        <i data-lucide="headset" class="w-4 h-4"></i>
+                                    </div>
+                                    <span class="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-white"></span>
+                                </div>
+                                <div class="min-w-0">
+                                    <div id="prev-agent-name" class="text-xs font-bold text-slate-900 truncate">Agent Kim</div>
+                                    <div id="prev-agent-title" class="text-[11px] text-slate-500 truncate">Product Expert</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div id="prev-messages-box" class="flex-1 px-3.5 py-2.5 space-y-2.5 overflow-y-auto flex flex-col max-h-[210px]">
+                            <!-- Live preview messages -->
+                        </div>
+
+                        <div class="p-3.5 pt-1.5 space-y-2">
+                            <div id="prev-system-notice" class="hidden text-center text-[10px] text-slate-400 px-3 leading-snug"></div>
+                            <div class="text-center text-[10px] font-medium text-slate-400">10:58 AM</div>
+
+                            <div class="bg-white rounded-2xl p-3.5 shadow-xs border border-slate-200/80">
+                                <div class="flex items-start gap-2 mb-3">
+                                    <div id="prev-mini-badge" class="w-5 h-5 rounded-full bg-[#1D5CE6] text-white flex items-center justify-center shrink-0 mt-0.5">
+                                        <i data-lucide="user" class="w-3 h-3"></i>
+                                    </div>
+                                    <p id="prev-welcome-card" class="text-xs text-slate-700 leading-relaxed font-medium">
+                                        Welcome to nustar for new player you will get free 399
+                                    </p>
+                                </div>
+                                <button type="button" onclick="simulatePreviewButtonClick()" id="prev-cta-btn"
+                                        class="w-full py-2.5 px-4 rounded-xl bg-[#1D5CE6] hover:opacity-95 active:scale-[0.98] text-white font-semibold text-xs text-center shadow-sm transition-all cursor-pointer flex items-center justify-center gap-1.5">
+                                    <span id="prev-cta-btn-text">Start the chat</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Live Meta Pixel & Button Click Diagnostic Console -->
+                    <div class="w-full max-w-[350px] bg-slate-900 text-slate-100 rounded-2xl p-3.5 shadow-lg border border-slate-700/80 space-y-2">
+                        <div class="flex items-center justify-between">
+                            <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
+                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                                Meta Pixel Button Debugger
+                            </span>
+                            <button type="button" onclick="simulatePreviewButtonClick()" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-semibold text-blue-300 border border-slate-600 cursor-pointer">
+                                Test Button Click
+                            </button>
+                        </div>
+                        <pre id="pixel-debug-console" class="text-[10px] font-mono text-slate-300 bg-slate-950/80 rounded-xl p-2.5 overflow-x-auto leading-relaxed whitespace-pre-wrap">Click the preview button above to inspect the exact Meta Pixel payload &amp; redirect URL...</pre>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Custom Toast Notification -->
+    <div id="toast-box" class="fixed bottom-5 right-5 z-50 bg-slate-900 text-white px-4 py-3 rounded-2xl shadow-xl border border-slate-700 flex items-center gap-2.5 text-xs font-semibold transform translate-y-24 opacity-0 transition-all duration-300 pointer-events-none">
+        <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400 shrink-0"></i>
+        <span id="toast-msg">Copied!</span>
+    </div>
+
+    <!-- Custom Confirmation Modal (Replaces browser confirm()) -->
+    <div id="confirm-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+            <h3 class="text-base font-bold text-slate-900">Delete Generated Link?</h3>
+            <p class="text-xs text-slate-600 leading-relaxed">Sigurado ka bang gusto mong i-delete ang link na ito? Hindi na ito gagana kapag binuksan ng visitors.</p>
+            <div class="flex justify-end gap-2 pt-2">
+                <button onclick="closeConfirmModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer">Cancel</button>
+                <button id="confirm-delete-btn" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold cursor-pointer">Delete Link</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- FIREBASE CLOUD BACKEND & APPLICATION LOGIC                            -->
+    <!-- ===================================================================== -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, collection, increment } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Firebase Setup using environment globals
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-livechat-app';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+
+        let db = null;
+        let auth = null;
+        let currentUser = null;
+        let campaignsMap = {}; // id -> campaign data
+        let editingCampaignId = null;
+        let editorBubbles = [];
+        let activeCustomerCampaign = null;
+        let chatTimers = [];
+
+        // Initialize Lucide icons
+        lucide.createIcons();
+
+        // Check URL parameter ?c=<campaignId>
+        const urlParams = new URLSearchParams(window.location.search);
+        const requestedCampaignId = urlParams.get('c');
+
+        async function bootstrapApp() {
+            try {
+                if (firebaseConfig) {
+                    const app = initializeApp(firebaseConfig);
+                    auth = getAuth(app);
+                    db = getFirestore(app);
+
+                    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                        const cred = await signInWithCustomToken(auth, __initial_auth_token);
+                        currentUser = cred.user;
+                    } else {
+                        const cred = await signInAnonymously(auth);
+                        currentUser = cred.user;
+                    }
+                }
+            } catch (err) {
+                console.error("Firebase init error:", err);
+            }
+
+            // Route between Public Customer View (?c=...) and Admin Dashboard
+            if (requestedCampaignId) {
+                await loadPublicCampaign(requestedCampaignId);
+            } else {
+                initAdminDashboard();
+            }
+        }
+
+        // Firestore Collection Reference Helper (Strictly follows /artifacts/{appId}/public/data/campaigns)
+        function getCampaignsCollection() {
+            return collection(db, 'artifacts', appId, 'public', 'data', 'campaigns');
+        }
+        function getCampaignDoc(id) {
+            return doc(db, 'artifacts', appId, 'public', 'data', 'campaigns', id);
+        }
+
+        // =================================================================
+        // MODE 1: PUBLIC CUSTOMER VIEW (?c=campaignId)
+        // =================================================================
+        async function loadPublicCampaign(campaignId) {
+            let data = null;
+
+            if (db && currentUser) {
+                try {
+                    const snap = await getDoc(getCampaignDoc(campaignId));
+                    if (snap.exists()) {
+                        data = { id: snap.id, ...snap.data() };
+                        // Increment PageView analytics counter in Firestore
+                        updateDoc(getCampaignDoc(campaignId), { views: increment(1) }).catch(() => {});
+                    }
+                } catch (err) {
+                    console.error("Error fetching campaign:", err);
+                }
+            }
+
+            document.getElementById('app-loader').classList.add('hidden');
+
+            if (!data) {
+                // Fallback clean message if link doesn't exist
+                document.body.innerHTML = `
+                    <div class="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-6 text-center">
+                        <div class="w-14 h-14 rounded-2xl bg-slate-200 text-slate-500 flex items-center justify-center mb-4">
+                            <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg>
+                        </div>
+                        <h1 class="text-xl font-bold text-slate-900">Support Link Not Found</h1>
+                        <p class="text-sm text-slate-500 mt-1 max-w-sm">This chat link may have expired or does not exist.</p>
+                        <a href="${window.location.pathname}" class="mt-5 px-4 py-2 rounded-xl bg-[#1D5CE6] text-white text-xs font-semibold">Go to Link Generator</a>
+                    </div>
+                `;
+                return;
+            }
+
+            renderCustomerPage(data, false);
+        }
+
+        function renderCustomerPage(campaign, isPreviewMode = false) {
+            activeCustomerCampaign = campaign;
+            document.getElementById('admin-view').classList.add('hidden');
+            document.getElementById('customer-view').classList.remove('hidden');
+
+            if (isPreviewMode) {
+                document.getElementById('preview-mode-bar').classList.remove('hidden');
+            } else {
+                document.getElementById('preview-mode-bar').classList.add('hidden');
+                // Inject & Fire Meta Pixel on real public visits
+                if (campaign.pixelId) {
+                    injectAndFireMetaPixel(campaign.pixelId, 'PageView');
+                }
+            }
+
+            const color = campaign.brandColor || '#1D5CE6';
+            document.title = `${campaign.brandName || 'LiveChat'} - Support`;
+
+            document.getElementById('cust-brand-name').textContent = campaign.brandName || 'LiveChat';
+            document.getElementById('cust-eyebrow').textContent = campaign.eyebrow || 'CHAT WITH OUR SUPPORT TEAM';
+            document.getElementById('cust-headline').textContent = campaign.headline || 'Hello!';
+            document.getElementById('cust-subtext').textContent = campaign.subtext || '';
+            document.getElementById('cust-agent-name').textContent = campaign.agentName || 'Agent Kim';
+            document.getElementById('cust-agent-title').textContent = campaign.agentTitle || 'Product Expert';
+            document.getElementById('cust-welcome-card-text').textContent = campaign.welcomeCardText || '';
+            document.getElementById('cust-cta-label').textContent = campaign.ctaLabel || 'Start the chat';
+
+            // Apply custom colors
+            document.getElementById('cust-top-icon').style.backgroundColor = color;
+            document.getElementById('cust-hero-icon').style.backgroundColor = color;
+            document.getElementById('cust-agent-avatar').style.backgroundColor = color;
+            document.getElementById('cust-mini-badge').style.backgroundColor = color;
+            document.getElementById('cust-cta-btn').style.backgroundColor = color;
+            document.getElementById('cust-quick-send-btn').style.color = color;
+
+            const finalDestUrl = buildDestinationUrlWithParams(campaign.redirectUrl);
+            document.getElementById('cust-cta-btn').href = finalDestUrl;
+
+            lucide.createIcons();
+            window.replayCustomerChat();
+        }
+
+        // Preserve fbclid & UTM parameters when redirecting visitor to destination URL
+        function buildDestinationUrlWithParams(baseUrl) {
+            if (!baseUrl || baseUrl === '#') return '#';
+            try {
+                const dest = new URL(baseUrl);
+                const incoming = new URLSearchParams(window.location.search);
+                ['fbclid', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'].forEach(param => {
+                    if (incoming.has(param) && !dest.searchParams.has(param)) {
+                        dest.searchParams.set(param, incoming.get(param));
+                    }
+                });
+                return dest.toString();
+            } catch (e) {
+                return baseUrl;
+            }
+        }
+
+        window.replayCustomerChat = function() {
+            chatTimers.forEach(t => clearTimeout(t));
+            chatTimers = [];
+
+            const campaign = activeCustomerCampaign;
+            if (!campaign) return;
+
+            const box = document.getElementById('cust-messages-box');
+            const color = campaign.brandColor || '#1D5CE6';
+            const bubbles = Array.isArray(campaign.bubbles) && campaign.bubbles.length > 0
+                ? campaign.bubbles
+                : [{ text: 'Hello. How may I help you?', includeLink: false }];
+
+            document.getElementById('cust-timestamp').textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            box.innerHTML = '';
+
+            let delayAccumulator = 0;
+            const stepDelay = 850;
+
+            bubbles.forEach((b, index) => {
+                // Show typing indicator
+                const showTypingTimer = setTimeout(() => {
+                    removeTypingIndicator(box);
+                    box.insertAdjacentHTML('beforeend', createTypingHTML(color));
+                    box.scrollTop = box.scrollHeight;
+                }, delayAccumulator);
+                chatTimers.push(showTypingTimer);
+
+                delayAccumulator += stepDelay;
+
+                // Replace typing indicator with actual bubble
+                const showMsgTimer = setTimeout(() => {
+                    removeTypingIndicator(box);
+                    box.insertAdjacentHTML('beforeend', createChatBubbleHTML(b.text, b.includeLink, campaign.redirectUrl, color));
+                    box.scrollTop = box.scrollHeight;
+
+                    // After last bubble, append optional system notice if configured
+                    if (index === bubbles.length - 1 && campaign.systemNotice && campaign.systemNotice.trim()) {
+                        box.insertAdjacentHTML('beforeend', `
+                            <div class="text-center text-[11px] text-slate-400 px-4 pt-2 leading-relaxed animate-msg">
+                                ${escapeHTML(campaign.systemNotice)}
+                            </div>
+                        `);
+                        box.scrollTop = box.scrollHeight;
+                    }
+                }, delayAccumulator);
+                chatTimers.push(showMsgTimer);
+
+                delayAccumulator += 300;
+            });
+        };
+
+        window.handleVisitorSendMessage = function(e) {
+            e.preventDefault();
+            const input = document.getElementById('cust-quick-input');
+            const msg = input.value.trim();
+            if (!msg || !activeCustomerCampaign) return;
+
+            input.value = '';
+            const box = document.getElementById('cust-messages-box');
+            const color = activeCustomerCampaign.brandColor || '#1D5CE6';
+
+            // Visitor bubble (right aligned)
+            box.insertAdjacentHTML('beforeend', `
+                <div class="flex justify-end animate-msg">
+                    <div class="rounded-2xl rounded-br-sm px-4 py-2.5 text-[13px] text-white max-w-[80%] shadow-xs" style="background-color: ${color}">
+                        ${escapeHTML(msg)}
+                    </div>
+                </div>
+            `);
+            box.scrollTop = box.scrollHeight;
+
+            // Smart auto-reply pointing them to the CTA button
+            setTimeout(() => {
+                box.insertAdjacentHTML('beforeend', createTypingHTML(color));
+                box.scrollTop = box.scrollHeight;
+                setTimeout(() => {
+                    removeTypingIndicator(box);
+                    const reply = `Thank you! Please tap the "${activeCustomerCampaign.ctaLabel || 'Start the chat'}" button below to connect directly and claim your access.`;
+                    box.insertAdjacentHTML('beforeend', createChatBubbleHTML(reply, false, '', color));
+                    box.scrollTop = box.scrollHeight;
+                }, 750);
+            }, 250);
+        };
+
+        window.handleCustomerCtaClick = function(e) {
+            if (!activeCustomerCampaign) return;
+            const c = activeCustomerCampaign;
+
+            // 1. Increment click counter in Firestore
+            if (db && currentUser && c.id) {
+                updateDoc(getCampaignDoc(c.id), { clicks: increment(1) }).catch(() => {});
+            }
+
+            const destUrl = buildDestinationUrlWithParams(c.redirectUrl);
+            const delayMs = Math.min(Math.max(parseInt(c.pixelDelay, 10) || 350, 100), 2000);
+
+            // 2. Fire Meta Pixel Conversion Event attached to the button
+            let pixelFired = false;
+            if (c.pixelId && typeof window.fbq === 'function') {
+                const evName = c.pixelEvent === 'Custom'
+                    ? (c.customPixelEvent || 'ButtonClick').trim()
+                    : (c.pixelEvent || 'Lead');
+                const isStandard = ['Lead', 'CompleteRegistration', 'Purchase', 'InitiateCheckout', 'Contact', 'Subscribe', 'ViewContent'].includes(evName);
+
+                const eventParams = {
+                    content_name: c.ctaLabel || 'Start the chat',
+                    content_category: 'LiveChat CTA Button',
+                    campaign_id: c.id,
+                    destination_url: destUrl
+                };
+
+                const numVal = parseFloat(c.pixelValue);
+                if (!isNaN(numVal) && numVal > 0) {
+                    eventParams.value = numVal;
+                    eventParams.currency = c.pixelCurrency || 'PHP';
+                }
+
+                window.fbq(isStandard ? 'track' : 'trackCustom', evName, eventParams);
+                pixelFired = true;
+            }
+
+            // 3. Reliable delayed redirect so Meta Pixel beacon completes before page unload
+            if (destUrl && destUrl !== '#') {
+                e.preventDefault();
+                setTimeout(() => {
+                    window.location.href = destUrl;
+                }, pixelFired ? delayMs : 120);
+            } else {
+                e.preventDefault();
+                showToast('No destination URL configured for this button yet.');
+            }
+        };
+
+        function injectAndFireMetaPixel(pixelId, initialEvent = 'PageView') {
+            if (!pixelId || !/^\d{10,20}$/.test(pixelId.trim())) return;
+            try {
+                if (!window.fbq) {
+                    !function(f,b,e,v,n,t,s)
+                    {if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+                    n.callMethod.apply(n,arguments):n.queue.push(arguments)};
+                    if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
+                    n.queue=[];t=b.createElement(e);t.async=!0;
+                    t.src=v;s=b.getElementsByTagName(e)[0];
+                    s.parentNode.insertBefore(t,s)}(window, document,'script',
+                    'https://connect.facebook.net/en_US/fbevents.js');
+                }
+                window.fbq('init', pixelId.trim());
+                if (initialEvent) {
+                    window.fbq('track', initialEvent);
+                }
+            } catch (err) {
+                console.error('Meta Pixel error:', err);
+            }
+        }
+
+        // =================================================================
+        // MODE 2: ADMIN DASHBOARD & REALTIME FIRESTORE SYNC
+        // =================================================================
+        function initAdminDashboard() {
+            document.getElementById('app-loader').classList.add('hidden');
+            document.getElementById('customer-view').classList.add('hidden');
+            document.getElementById('admin-view').classList.remove('hidden');
+
+            if (window.location.protocol === 'about:' || window.location.hostname === 'localhost') {
+                document.getElementById('domain-notice').classList.remove('hidden');
+            }
+
+            if (!db || !currentUser) return;
+
+            // Real-time listener on public campaigns collection (No orderBy/where per Firestore rules)
+            onSnapshot(getCampaignsCollection(), (snapshot) => {
+                campaignsMap = {};
+                snapshot.forEach((docSnap) => {
+                    campaignsMap[docSnap.id] = { id: docSnap.id, ...docSnap.data() };
+                });
+                renderCampaignList();
+            }, (error) => {
+                console.error("Firestore onSnapshot error:", error);
+                showToast("Database sync error. Please refresh.");
+            });
+        }
+
+        window.renderCampaignList = function() {
+            const container = document.getElementById('campaigns-container');
+            const emptyState = document.getElementById('empty-campaigns-state');
+            const searchQuery = (document.getElementById('search-campaigns').value || '').toLowerCase();
+
+            const allList = Object.values(campaignsMap).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+
+            // Update Stats
+            let totalViews = 0;
+            let totalClicks = 0;
+            allList.forEach(c => {
+                totalViews += (c.views || 0);
+                totalClicks += (c.clicks || 0);
+            });
+            document.getElementById('stat-total-links').textContent = allList.length;
+            document.getElementById('stat-total-views').textContent = totalViews.toLocaleString();
+            document.getElementById('stat-total-clicks').textContent = totalClicks.toLocaleString();
+
+            const filtered = allList.filter(c => 
+                (c.campaignName || '').toLowerCase().includes(searchQuery) ||
+                (c.id || '').toLowerCase().includes(searchQuery) ||
+                (c.ctaLabel || '').toLowerCase().includes(searchQuery)
+            );
+
+            if (allList.length === 0) {
+                emptyState.classList.remove('hidden');
+                container.innerHTML = '';
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+
+            if (filtered.length === 0) {
+                container.innerHTML = `<div class="p-8 text-center text-xs text-slate-500">No matching links found for "${escapeHTML(searchQuery)}".</div>`;
+                return;
+            }
+
+            container.innerHTML = filtered.map(c => {
+                const shareUrl = getGeneratedShareUrl(c.id);
+                const views = c.views || 0;
+                const clicks = c.clicks || 0;
+                const ctr = views > 0 ? ((clicks / views) * 100).toFixed(1) + '%' : '0%';
+                const hasPixel = Boolean(c.pixelId && c.pixelId.trim());
+                const displayEvent = c.pixelEvent === 'Custom' ? (c.customPixelEvent || 'Custom') : (c.pixelEvent || 'Lead');
+
+                return `
+                    <div class="p-5 hover:bg-slate-50/80 transition-colors flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                        <div class="space-y-1.5 min-w-0 flex-1">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="w-3 h-3 rounded-full shrink-0" style="background-color: ${escapeHTML(c.brandColor || '#1D5CE6')}"></span>
+                                <h3 class="font-bold text-slate-900 text-sm truncate">${escapeHTML(c.campaignName || 'Untitled Campaign')}</h3>
+                                <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 font-mono text-[11px] font-semibold">?c=${escapeHTML(c.id)}</span>
+                                ${hasPixel 
+                                    ? `<span class="px-2 py-0.5 rounded-full bg-blue-50 text-[#1D5CE6] border border-blue-200/70 text-[11px] font-semibold">∞ Button Pixel: ${escapeHTML(displayEvent)}${c.pixelValue ? ` (${escapeHTML(c.pixelValue)} ${escapeHTML(c.pixelCurrency || 'PHP')})` : ''}</span>`
+                                    : `<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 text-[11px] font-medium">No Pixel</span>`
+                                }
+                                <span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-semibold">Button: "${escapeHTML(c.ctaLabel || 'Start the chat')}"</span>
+                            </div>
+
+                            <!-- Copyable Share URL Bar -->
+                            <div class="flex items-center gap-2 max-w-xl bg-slate-100/80 border border-slate-200/80 rounded-xl px-3 py-1.5">
+                                <i data-lucide="globe" class="w-3.5 h-3.5 text-slate-400 shrink-0"></i>
+                                <span class="text-xs font-mono text-slate-700 truncate flex-1">${escapeHTML(shareUrl)}</span>
+                                <button onclick="copyTextToClipboard('${escapeHTML(shareUrl)}', 'Generated link copied!')" 
+                                        class="px-2.5 py-1 rounded-lg bg-white hover:bg-blue-50 text-[#1D5CE6] border border-slate-200 text-[11px] font-bold shadow-2xs shrink-0 cursor-pointer">
+                                    Copy Link
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Metrics & Action Buttons -->
+                        <div class="flex flex-wrap items-center justify-between lg:justify-end gap-4 pt-2 lg:pt-0 border-t lg:border-t-0 border-slate-100">
+                            <div class="flex items-center gap-4 text-center px-2">
+                                <div>
+                                    <div class="text-sm font-extrabold text-slate-900">${views}</div>
+                                    <div class="text-[10px] font-semibold uppercase text-slate-400">Views</div>
+                                </div>
+                                <div>
+                                    <div class="text-sm font-extrabold text-emerald-600">${clicks}</div>
+                                    <div class="text-[10px] font-semibold uppercase text-slate-400">Clicks</div>
+                                </div>
+                                <div>
+                                    <div class="text-sm font-extrabold text-slate-700">${ctr}</div>
+                                    <div class="text-[10px] font-semibold uppercase text-slate-400">CTR</div>
+                                </div>
+                            </div>
+
+                            <div class="flex items-center gap-1.5">
+                                <button onclick="previewCampaignAsCustomer('${escapeHTML(c.id)}')" title="Preview Customer View"
+                                        class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold flex items-center gap-1.5 cursor-pointer">
+                                    <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+                                    <span>Preview</span>
+                                </button>
+                                <button onclick="openCampaignEditor('${escapeHTML(c.id)}')" title="Edit Link"
+                                        class="px-3 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-[#1D5CE6] text-xs font-semibold flex items-center gap-1.5 cursor-pointer">
+                                    <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                                    <span>Edit</span>
+                                </button>
+                                <button onclick="promptDeleteCampaign('${escapeHTML(c.id)}')" title="Delete Link"
+                                        class="p-2 rounded-xl hover:bg-rose-50 text-slate-400 hover:text-rose-600 transition-colors cursor-pointer">
+                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+        };
+
+        // =================================================================
+        // CAMPAIGN EDITOR MODAL LOGIC
+        // =================================================================
+        function generate8DigitId() {
+            return Math.floor(10000000 + Math.random() * 90000000).toString();
+        }
+
+        function getGeneratedShareUrl(slug) {
+            const cleanSlug = (slug || '20036233').trim();
+            return `${window.location.origin}${window.location.pathname}?c=${encodeURIComponent(cleanSlug)}`;
+        }
+
+        window.openCampaignEditor = function(campaignId) {
+            editingCampaignId = campaignId;
+            const modal = document.getElementById('editor-modal');
+            modal.classList.remove('hidden');
+
+            if (campaignId && campaignsMap[campaignId]) {
+                const c = campaignsMap[campaignId];
+                document.getElementById('editor-modal-title').textContent = 'Edit Support Link';
+                document.getElementById('editor-mode-badge').textContent = 'Editing Existing';
+                document.getElementById('form-campaign-name').value = c.campaignName || '';
+                document.getElementById('form-slug').value = c.id;
+                document.getElementById('form-slug').disabled = true; // Keep slug locked when editing
+                document.getElementById('form-pixel-id').value = c.pixelId || '';
+                document.getElementById('form-pixel-event').value = c.pixelEvent || 'Lead';
+                document.getElementById('form-custom-pixel-event').value = c.customPixelEvent || '';
+                document.getElementById('form-pixel-value').value = c.pixelValue || '';
+                document.getElementById('form-pixel-currency').value = c.pixelCurrency || 'PHP';
+                document.getElementById('form-pixel-delay').value = c.pixelDelay || 350;
+                document.getElementById('form-cta-label').value = c.ctaLabel || 'Start the chat';
+                document.getElementById('form-brand-color').value = c.brandColor || '#1D5CE6';
+                document.getElementById('form-redirect-url').value = c.redirectUrl || '';
+                document.getElementById('form-welcome-card').value = c.welcomeCardText || '';
+                document.getElementById('form-agent-name').value = c.agentName || 'Agent Kim';
+                document.getElementById('form-agent-title').value = c.agentTitle || 'Product Expert';
+                document.getElementById('form-system-notice').value = c.systemNotice || '';
+                document.getElementById('form-brand-name').value = c.brandName || 'LiveChat';
+                document.getElementById('form-eyebrow').value = c.eyebrow || 'CHAT WITH OUR SUPPORT TEAM';
+                document.getElementById('form-headline').value = c.headline || 'Hello!';
+                document.getElementById('form-subtext').value = c.subtext || '';
+                editorBubbles = Array.isArray(c.bubbles) ? JSON.parse(JSON.stringify(c.bubbles)) : [];
+            } else {
+                const newSlug = generate8DigitId();
+                document.getElementById('editor-modal-title').textContent = 'Create New Support Link';
+                document.getElementById('editor-mode-badge').textContent = 'New Link';
+                document.getElementById('form-campaign-name').value = `Support Campaign #${newSlug.slice(-4)}`;
+                document.getElementById('form-slug').value = newSlug;
+                document.getElementById('form-slug').disabled = false;
+                document.getElementById('form-pixel-id').value = '';
+                document.getElementById('form-pixel-event').value = 'Lead';
+                document.getElementById('form-custom-pixel-event').value = '';
+                document.getElementById('form-pixel-value').value = '';
+                document.getElementById('form-pixel-currency').value = 'PHP';
+                document.getElementById('form-pixel-delay').value = 350;
+                document.getElementById('form-cta-label').value = 'Start the chat';
+                document.getElementById('form-brand-color').value = '#1D5CE6';
+                document.getElementById('form-redirect-url').value = 'https://example.com/register';
+                document.getElementById('form-welcome-card').value = 'Welcome! Tap the button below to get instant access and claim your bonus.';
+                document.getElementById('form-agent-name').value = 'Agent Kim';
+                document.getElementById('form-agent-title').value = 'Product Expert';
+                document.getElementById('form-system-notice').value = '';
+                document.getElementById('form-brand-name').value = 'LiveChat';
+                document.getElementById('form-eyebrow').value = 'CHAT WITH OUR SUPPORT TEAM';
+                document.getElementById('form-headline').value = 'Hello!';
+                document.getElementById('form-subtext').value = 'Get instant, personalized support with our live chat feature. Get answers to your questions by interacting with the chat box.';
+                editorBubbles = [
+                    { text: 'Hello. How may I help you?', includeLink: false },
+                    { text: "It's nice to meet you! Register and claim your exclusive reward directly here:", includeLink: true }
+                ];
+            }
+
+            toggleCustomEventInput();
+            document.getElementById('pixel-debug-console').textContent = 'Click the preview button above to inspect the exact Meta Pixel payload & redirect URL...';
+            renderEditorBubblesForm();
+            updateEditorPreview();
+            lucide.createIcons();
+        };
+
+        window.toggleCustomEventInput = function() {
+            const evSelect = document.getElementById('form-pixel-event').value;
+            const customRow = document.getElementById('custom-pixel-event-row');
+            if (evSelect === 'Custom') {
+                customRow.classList.remove('hidden');
+            } else {
+                customRow.classList.add('hidden');
+            }
+        };
+
+        window.simulatePreviewButtonClick = function() {
+            const pixelId = document.getElementById('form-pixel-id').value.trim() || '(No Pixel ID set)';
+            const evSelect = document.getElementById('form-pixel-event').value;
+            const evName = evSelect === 'Custom'
+                ? (document.getElementById('form-custom-pixel-event').value.trim() || 'CustomButtonClick')
+                : evSelect;
+            const val = parseFloat(document.getElementById('form-pixel-value').value);
+            const currency = document.getElementById('form-pixel-currency').value || 'PHP';
+            const delay = parseInt(document.getElementById('form-pixel-delay').value, 10) || 350;
+            const ctaLabel = document.getElementById('form-cta-label').value.trim() || 'Start the chat';
+            const redirectUrl = document.getElementById('form-redirect-url').value.trim() || 'https://example.com';
+
+            const sampleDestWithUtm = (() => {
+                try {
+                    const u = new URL(redirectUrl);
+                    u.searchParams.set('fbclid', 'IwAR0_sample_meta_click_id');
+                    return u.toString();
+                } catch {
+                    return redirectUrl;
+                }
+            })();
+
+            const payloadObj = {
+                content_name: ctaLabel,
+                content_category: 'LiveChat CTA Button',
+                ...( !isNaN(val) && val > 0 ? { value: val, currency } : {} )
+            };
+
+            const logOutput = [
+                `✓ 1. Pixel Init: fbq('init', '${pixelId}')`,
+                `✓ 2. Button Event Fired (${delay}ms delay):`,
+                `   fbq('track', '${evName}', ${JSON.stringify(payloadObj)})`,
+                `✓ 3. Redirecting Visitor To:`,
+                `   ${sampleDestWithUtm}`
+            ].join('\n');
+
+            document.getElementById('pixel-debug-console').textContent = logOutput;
+            showToast(`Simulated "${ctaLabel}" click + ${evName} pixel fire!`);
+        };
+
+        window.closeCampaignEditor = function() {
+            document.getElementById('editor-modal').classList.add('hidden');
+            editingCampaignId = null;
+        };
+
+        window.sanitizeSlugInput = function() {
+            const input = document.getElementById('form-slug');
+            input.value = input.value.replace(/[^a-zA-Z0-9_-]/g, '');
+            updateEditorPreview();
+        };
+
+        window.regenerateRandomSlug = function() {
+            if (editingCampaignId) return;
+            document.getElementById('form-slug').value = generate8DigitId();
+            updateEditorPreview();
+        };
+
+        window.applyCtaPreset = function(text) {
+            document.getElementById('form-cta-label').value = text;
+            updateEditorPreview();
+        };
+
+        function renderEditorBubblesForm() {
+            const list = document.getElementById('form-bubbles-list');
+            list.innerHTML = editorBubbles.map((b, idx) => `
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[11px] font-bold text-slate-500 uppercase">Auto-Reply Message #${idx + 1}</span>
+                        ${editorBubbles.length > 1 ? `
+                            <button type="button" onclick="removeAutoReplyBubble(${idx})" class="text-rose-500 hover:text-rose-700 text-xs font-semibold cursor-pointer">Remove</button>
+                        ` : ''}
+                    </div>
+                    <textarea rows="2" oninput="updateBubbleText(${idx}, this.value)"
+                              class="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">${escapeHTML(b.text)}</textarea>
+                    <label class="inline-flex items-center gap-2 text-xs text-slate-600 cursor-pointer">
+                        <input type="checkbox" ${b.includeLink ? 'checked' : ''} onchange="toggleBubbleLink(${idx}, this.checked)" class="accent-blue-600 rounded">
+                        <span>Append clickable Redirect URL inside this bubble</span>
+                    </label>
+                </div>
+            `).join('');
+        }
+
+        window.addAutoReplyBubble = function() {
+            editorBubbles.push({ text: 'Click the button below to proceed!', includeLink: false });
+            renderEditorBubblesForm();
+            updateEditorPreview();
+        };
+
+        window.removeAutoReplyBubble = function(index) {
+            editorBubbles.splice(index, 1);
+            renderEditorBubblesForm();
+            updateEditorPreview();
+        };
+
+        window.updateBubbleText = function(index, val) {
+            editorBubbles[index].text = val;
+            updateEditorPreview();
+        };
+
+        window.toggleBubbleLink = function(index, checked) {
+            editorBubbles[index].includeLink = checked;
+            updateEditorPreview();
+        };
+
+        window.updateEditorPreview = function() {
+            const slug = document.getElementById('form-slug').value.trim() || '20036233';
+            const color = document.getElementById('form-brand-color').value || '#1D5CE6';
+            const ctaLabel = document.getElementById('form-cta-label').value || 'Start the chat';
+            const redirectUrl = document.getElementById('form-redirect-url').value.trim();
+            const welcomeCard = document.getElementById('form-welcome-card').value;
+            const agentName = document.getElementById('form-agent-name').value || 'Agent Kim';
+            const agentTitle = document.getElementById('form-agent-title').value || 'Product Expert';
+            const sysNotice = document.getElementById('form-system-notice').value.trim();
+
+            document.getElementById('form-generated-url').textContent = getGeneratedShareUrl(slug);
+            document.getElementById('form-color-hex').textContent = color.toUpperCase();
+
+            document.getElementById('prev-agent-name').textContent = agentName;
+            document.getElementById('prev-agent-title').textContent = agentTitle;
+            document.getElementById('prev-welcome-card').textContent = welcomeCard;
+            document.getElementById('prev-cta-btn-text').textContent = ctaLabel;
+
+            document.getElementById('prev-agent-avatar').style.backgroundColor = color;
+            document.getElementById('prev-mini-badge').style.backgroundColor = color;
+            document.getElementById('prev-cta-btn').style.backgroundColor = color;
+
+            const noticeEl = document.getElementById('prev-system-notice');
+            if (sysNotice) {
+                noticeEl.textContent = sysNotice;
+                noticeEl.classList.remove('hidden');
+            } else {
+                noticeEl.classList.add('hidden');
+            }
+
+            const prevBox = document.getElementById('prev-messages-box');
+            prevBox.innerHTML = editorBubbles.map(b => createChatBubbleHTML(b.text, b.includeLink, redirectUrl, color)).join('');
+        };
+
+        window.saveCampaign = async function() {
+            if (!db || !currentUser) {
+                showToast('Cloud database not ready yet.');
+                return;
+            }
+
+            const slug = (document.getElementById('form-slug').value || '').trim();
+            if (!slug) {
+                showToast('Please enter a valid Link Slug / ID.');
+                return;
+            }
+
+            // Prevent overwriting an existing campaign when creating a brand new one
+            if (!editingCampaignId && campaignsMap[slug]) {
+                showToast(`Link ID "${slug}" already exists! Choose another ID.`);
+                return;
+            }
+
+            const saveBtn = document.getElementById('save-campaign-btn');
+            saveBtn.disabled = true;
+
+            const existing = editingCampaignId ? campaignsMap[editingCampaignId] : null;
+            const payload = {
+                campaignName: document.getElementById('form-campaign-name').value.trim() || `Campaign ${slug}`,
+                pixelId: document.getElementById('form-pixel-id').value.trim(),
+                pixelEvent: document.getElementById('form-pixel-event').value,
+                customPixelEvent: document.getElementById('form-custom-pixel-event').value.trim(),
+                pixelValue: document.getElementById('form-pixel-value').value.trim(),
+                pixelCurrency: document.getElementById('form-pixel-currency').value,
+                pixelDelay: parseInt(document.getElementById('form-pixel-delay').value, 10) || 350,
+                ctaLabel: document.getElementById('form-cta-label').value.trim() || 'Start the chat',
+                brandColor: document.getElementById('form-brand-color').value || '#1D5CE6',
+                redirectUrl: document.getElementById('form-redirect-url').value.trim() || 'https://example.com',
+                welcomeCardText: document.getElementById('form-welcome-card').value,
+                agentName: document.getElementById('form-agent-name').value.trim() || 'Agent Kim',
+                agentTitle: document.getElementById('form-agent-title').value.trim() || 'Product Expert',
+                systemNotice: document.getElementById('form-system-notice').value.trim(),
+                brandName: document.getElementById('form-brand-name').value.trim() || 'LiveChat',
+                eyebrow: document.getElementById('form-eyebrow').value.trim(),
+                headline: document.getElementById('form-headline').value.trim(),
+                subtext: document.getElementById('form-subtext').value.trim(),
+                bubbles: editorBubbles,
+                views: existing ? (existing.views || 0) : 0,
+                clicks: existing ? (existing.clicks || 0) : 0,
+                updatedAt: Date.now()
+            };
+
+            try {
+                await setDoc(getCampaignDoc(slug), payload);
+                closeCampaignEditor();
+                const fullLink = getGeneratedShareUrl(slug);
+                copyTextToClipboard(fullLink, 'Saved & Generated Link Copied!');
+            } catch (err) {
+                console.error("Save error:", err);
+                showToast('Error saving link. Please try again.');
+            } finally {
+                saveBtn.disabled = false;
+            }
+        };
+
+        // Seed Sample Campaign matching user's reference (20036233)
+        window.seedSampleCampaign = async function() {
+            if (!db || !currentUser) return;
+            const sampleId = '20036233';
+            const samplePayload = {
+                campaignName: 'Sample Support Promo (20036233)',
+                pixelId: '',
+                pixelEvent: 'Lead',
+                customPixelEvent: '',
+                pixelValue: '',
+                pixelCurrency: 'PHP',
+                pixelDelay: 350,
+                ctaLabel: 'Start the chat',
+                brandColor: '#1D5CE6',
+                redirectUrl: 'https://example.com/register',
+                welcomeCardText: 'Welcome for new player! Tap the button below to claim your free welcome bonus.',
+                agentName: 'Agent Kim',
+                agentTitle: 'Product Expert',
+                systemNotice: 'Chat ended automatically due to your inactivity. Feel free to start it again.',
+                brandName: 'LiveChat',
+                eyebrow: 'CHAT WITH OUR SUPPORT TEAM',
+                headline: 'Hello!',
+                subtext: 'Get instant, personalized support with our live chat feature. Get answers to your questions by interacting with the chat box. Remember to rate your conversations to help other users.',
+                bubbles: [
+                    { text: 'Hello. How may I help you?', includeLink: false },
+                    { text: "It's nice to meet you! TO GET FREE 399 + 20 SPIN Register and deposit here :", includeLink: true }
+                ],
+                views: 1,
+                clicks: 0,
+                updatedAt: Date.now()
+            };
+
+            try {
+                await setDoc(getCampaignDoc(sampleId), samplePayload);
+                showToast('Sample Link (20036233) created!');
+            } catch (err) {
+                console.error("Seed error:", err);
+            }
+        };
+
+        // Preview as Customer directly inside dashboard
+        window.previewCampaignAsCustomer = function(id) {
+            const c = campaignsMap[id];
+            if (!c) return;
+            renderCustomerPage(c, true);
+        };
+
+        window.exitCustomerPreview = function() {
+            chatTimers.forEach(t => clearTimeout(t));
+            document.getElementById('customer-view').classList.add('hidden');
+            document.getElementById('admin-view').classList.remove('hidden');
+        };
+
+        // Delete Campaign with custom confirm modal
+        let pendingDeleteId = null;
+        window.promptDeleteCampaign = function(id) {
+            pendingDeleteId = id;
+            document.getElementById('confirm-modal').classList.remove('hidden');
+        };
+        window.closeConfirmModal = function() {
+            pendingDeleteId = null;
+            document.getElementById('confirm-modal').classList.add('hidden');
+        };
+        document.getElementById('confirm-delete-btn').addEventListener('click', async () => {
+            if (!pendingDeleteId || !db) return;
+            const idToDelete = pendingDeleteId;
+            closeConfirmModal();
+            try {
+                await deleteDoc(getCampaignDoc(idToDelete));
+                showToast('Generated link deleted.');
+            } catch (err) {
+                console.error("Delete error:", err);
+                showToast('Could not delete link.');
+            }
+        });
+
+        // =================================================================
+        // SHARED UI & CHAT BUBBLE HELPERS
+        // =================================================================
+        function createTypingHTML(color) {
+            return `
+                <div class="chat-typing-row flex items-end gap-2 animate-msg">
+                    <div class="w-6 h-6 rounded-full flex items-center justify-center text-white shrink-0" style="background-color: ${color}">
+                        <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.03 2 11c0 2.87 1.56 5.47 4 7.13V22l3.69-2.03c.75.15 1.52.23 2.31.23 5.52 0 10-4.03 10-9s-4.48-9-10-9z"/></svg>
+                    </div>
+                    <div class="bg-white border border-slate-200/80 rounded-2xl rounded-bl-sm px-4 py-3 shadow-2xs flex items-center gap-1.5">
+                        <span class="w-1.5 h-1.5 rounded-full bg-slate-400 typing-dot"></span>
+                        <span class="w-1.5 h-1.5 rounded-full bg-slate-400 typing-dot"></span>
+                        <span class="w-1.5 h-1.5 rounded-full bg-slate-400 typing-dot"></span>
+                    </div>
+                </div>
+            `;
+        }
+
+        function removeTypingIndicator(container) {
+            const existing = container.querySelector('.chat-typing-row');
+            if (existing) existing.remove();
+        }
+
+        function createChatBubbleHTML(text, includeLink, redirectUrl, color) {
+            const safeText = escapeHTML(text || '').replace(/\n/g, '<br>');
+            const linkBlock = (includeLink && redirectUrl && redirectUrl !== '#')
+                ? `<a href="${escapeHTML(redirectUrl)}" onclick="handleCustomerCtaClick(event)" class="block mt-1.5 font-semibold underline break-all hover:opacity-80" style="color: ${color}">${escapeHTML(redirectUrl)}</a>`
+                : '';
+
+            return `
+                <div class="flex items-end gap-2 animate-msg">
+                    <div class="w-6 h-6 rounded-full flex items-center justify-center text-white shrink-0 mb-1" style="background-color: ${color}">
+                        <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.03 2 11c0 2.87 1.56 5.47 4 7.13V22l3.69-2.03c.75.15 1.52.23 2.31.23 5.52 0 10-4.03 10-9s-4.48-9-10-9z"/></svg>
+                    </div>
+                    <div class="bg-white border border-slate-200/80 rounded-2xl rounded-bl-sm px-4 py-3 shadow-2xs text-[13px] text-slate-800 leading-relaxed max-w-[85%]">
+                        ${safeText}
+                        ${linkBlock}
+                    </div>
+                </div>
+            `;
+        }
+
+        window.copyTextToClipboard = function(text, message = 'Copied!') {
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            document.body.appendChild(textarea);
+            textarea.select();
+            document.execCommand('copy');
+            document.body.removeChild(textarea);
+            showToast(message);
+        };
+
+        function showToast(msg) {
+            const box = document.getElementById('toast-box');
+            document.getElementById('toast-msg').textContent = msg;
+            box.classList.remove('translate-y-24', 'opacity-0');
+            setTimeout(() => {
+                box.classList.add('translate-y-24', 'opacity-0');
+            }, 3000);
+        }
+
+        function escapeHTML(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        // Start App
+        bootstrapApp();
+    </script>
+</body>
+</html>

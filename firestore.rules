@@ -1,0 +1,174 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Primitive helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 64 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'k9258479@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidPixelEvent(ev) {
+      return ev in [
+        'Lead',
+        'CompleteRegistration',
+        'Purchase',
+        'InitiateCheckout',
+        'Contact',
+        'Subscribe',
+        'ViewContent',
+        'Custom'
+      ];
+    }
+
+    function isValidCampaign(data) {
+      return data.keys().hasAll([
+        'ownerId', 'campaignName', 'brandName', 'eyebrow', 'headline', 'subtext',
+        'agentName', 'agentTitle', 'welcomeCardText', 'systemNotice', 'ctaLabel',
+        'brandColor', 'redirectUrl', 'pixelId', 'pixelEvent', 'customPixelEvent',
+        'pixelValue', 'pixelCurrency', 'pixelDelay', 'utmSource', 'utmMedium',
+        'utmCampaign', 'utmContent', 'utmTerm', 'bubbles', 'views', 'clicks',
+        'fbclidHits', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerId', 'campaignName', 'brandName', 'eyebrow', 'headline', 'subtext',
+        'agentName', 'agentTitle', 'welcomeCardText', 'systemNotice', 'ctaLabel',
+        'brandColor', 'redirectUrl', 'pixelId', 'pixelEvent', 'customPixelEvent',
+        'pixelValue', 'pixelCurrency', 'pixelDelay', 'utmSource', 'utmMedium',
+        'utmCampaign', 'utmContent', 'utmTerm', 'bubbles', 'views', 'clicks',
+        'fbclidHits', 'createdAt', 'updatedAt'
+      ]) &&
+      data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$') &&
+      data.campaignName is string && data.campaignName.size() >= 1 && data.campaignName.size() <= 120 &&
+      data.brandName is string && data.brandName.size() >= 1 && data.brandName.size() <= 80 &&
+      data.eyebrow is string && data.eyebrow.size() <= 120 &&
+      data.headline is string && data.headline.size() >= 1 && data.headline.size() <= 120 &&
+      data.subtext is string && data.subtext.size() <= 600 &&
+      data.agentName is string && data.agentName.size() >= 1 && data.agentName.size() <= 80 &&
+      data.agentTitle is string && data.agentTitle.size() <= 80 &&
+      data.welcomeCardText is string && data.welcomeCardText.size() <= 400 &&
+      data.systemNotice is string && data.systemNotice.size() <= 300 &&
+      data.ctaLabel is string && data.ctaLabel.size() >= 1 && data.ctaLabel.size() <= 60 &&
+      data.brandColor is string && data.brandColor.size() == 7 && data.brandColor.matches('^#[0-9a-fA-F]{6}$') &&
+      data.redirectUrl is string && data.redirectUrl.size() >= 1 && data.redirectUrl.size() <= 500 &&
+      data.pixelId is string && data.pixelId.size() <= 32 && data.pixelId.matches('^(|[0-9]{10,20})$') &&
+      data.pixelEvent is string && isValidPixelEvent(data.pixelEvent) &&
+      data.customPixelEvent is string && data.customPixelEvent.size() <= 64 &&
+      data.pixelValue is string && data.pixelValue.size() <= 20 &&
+      data.pixelCurrency is string && data.pixelCurrency.size() >= 3 && data.pixelCurrency.size() <= 6 &&
+      data.pixelDelay is int && data.pixelDelay >= 100 && data.pixelDelay <= 2000 &&
+      data.utmSource is string && data.utmSource.size() <= 80 &&
+      data.utmMedium is string && data.utmMedium.size() <= 80 &&
+      data.utmCampaign is string && data.utmCampaign.size() <= 80 &&
+      data.utmContent is string && data.utmContent.size() <= 80 &&
+      data.utmTerm is string && data.utmTerm.size() <= 80 &&
+      data.bubbles is list && data.bubbles.size() >= 1 && data.bubbles.size() <= 10 &&
+      data.bubbles[0] is map &&
+      data.bubbles[0].keys().hasAll(['text', 'includeLink']) &&
+      data.bubbles[0].keys().hasOnly(['text', 'includeLink']) &&
+      data.bubbles[0].text is string && data.bubbles[0].text.size() >= 1 && data.bubbles[0].text.size() <= 500 &&
+      data.bubbles[0].includeLink is bool &&
+      data.views is int && data.views >= 0 &&
+      data.clicks is int && data.clicks >= 0 &&
+      data.fbclidHits is int && data.fbclidHits >= 0 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isCounterIncrement(field) {
+      return incoming()[field] >= existing()[field] && incoming()[field] <= existing()[field] + 1;
+    }
+
+    function isPublicTelemetryAction() {
+      return incoming().diff(existing()).affectedKeys().hasOnly(['views', 'clicks', 'fbclidHits']) &&
+        isCounterIncrement('views') &&
+        isCounterIncrement('clicks') &&
+        isCounterIncrement('fbclidHits');
+    }
+
+    function isOwnerEditAction() {
+      return (isVerifiedUser() && existing().ownerId == request.auth.uid) || isAdmin();
+    }
+
+    // Connection health check document (read-only)
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // Admin markers (read own marker only; no client writes)
+    match /admins/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    // Campaigns collection
+    match /campaigns/{campaignId} {
+      // Single-document public landing page reads by campaign ID
+      allow get: if isValidId(campaignId);
+
+      // Scoped dashboard listing: strictly owned campaigns or verified admin
+      allow list: if isVerifiedUser() && (
+        resource.data.ownerId == request.auth.uid || isAdmin()
+      );
+
+      // Create: verified user creating their own campaign with server timestamps & zeroed counters
+      allow create: if isVerifiedUser() &&
+        isValidId(campaignId) &&
+        isValidCampaign(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().views == 0 &&
+        incoming().clicks == 0 &&
+        incoming().fbclidHits == 0 &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      // Update: either public telemetry counter increment (+1 max) OR owner/admin configuration edit
+      allow update: if isValidId(campaignId) &&
+        isValidCampaign(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt && (
+          isPublicTelemetryAction() ||
+          (
+            isOwnerEditAction() &&
+            incoming().updatedAt == request.time &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'campaignName', 'brandName', 'eyebrow', 'headline', 'subtext',
+              'agentName', 'agentTitle', 'welcomeCardText', 'systemNotice', 'ctaLabel',
+              'brandColor', 'redirectUrl', 'pixelId', 'pixelEvent', 'customPixelEvent',
+              'pixelValue', 'pixelCurrency', 'pixelDelay', 'utmSource', 'utmMedium',
+              'utmCampaign', 'utmContent', 'utmTerm', 'bubbles', 'updatedAt'
+            ])
+          )
+        );
+
+      // Delete: owner or verified admin
+      allow delete: if isValidId(campaignId) && isOwnerEditAction();
+    }
+  }
+}

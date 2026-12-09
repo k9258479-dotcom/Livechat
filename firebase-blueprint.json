@@ -1,0 +1,233 @@
+{
+  "entities": {
+    "Campaign": {
+      "title": "Campaign",
+      "description": "A LiveChat-style customer support landing page link with customizable auto-replies, CTA button, UTM parameters, Meta Pixel configuration, and real-time conversion counters.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID of the creator who owns and manages this support link.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "campaignName": {
+          "type": "string",
+          "description": "Internal campaign label displayed in the dashboard.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "brandName": {
+          "type": "string",
+          "description": "Brand title shown in the public landing header.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "eyebrow": {
+          "type": "string",
+          "description": "Uppercase eyebrow label above the main headline.",
+          "maxLength": 120
+        },
+        "headline": {
+          "type": "string",
+          "description": "Primary hero headline on the left landing panel.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "subtext": {
+          "type": "string",
+          "description": "Supporting description below the headline.",
+          "maxLength": 600
+        },
+        "agentName": {
+          "type": "string",
+          "description": "Support agent display name inside the floating chat header.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "agentTitle": {
+          "type": "string",
+          "description": "Support agent title or role.",
+          "maxLength": 80
+        },
+        "welcomeCardText": {
+          "type": "string",
+          "description": "Prompt text inside the bottom card directly above the primary CTA button.",
+          "maxLength": 400
+        },
+        "systemNotice": {
+          "type": "string",
+          "description": "Optional system notice rendered below the auto-reply bubbles.",
+          "maxLength": 300
+        },
+        "ctaLabel": {
+          "type": "string",
+          "description": "Primary CTA button label (e.g., Start the chat, Install, Sign Up, Get App).",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "brandColor": {
+          "type": "string",
+          "description": "Hex brand accent color for icons, bubbles, and CTA button.",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "redirectUrl": {
+          "type": "string",
+          "description": "Destination redirect URL when the CTA button or bubble link is clicked.",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "pixelId": {
+          "type": "string",
+          "description": "Meta Pixel ID (10-20 digits) or empty string if unconfigured.",
+          "maxLength": 32,
+          "pattern": "^(|[0-9]{10,20})$"
+        },
+        "pixelEvent": {
+          "type": "string",
+          "description": "Meta Pixel conversion event fired on CTA click.",
+          "enum": [
+            "Lead",
+            "CompleteRegistration",
+            "Purchase",
+            "InitiateCheckout",
+            "Contact",
+            "Subscribe",
+            "ViewContent",
+            "Custom"
+          ]
+        },
+        "customPixelEvent": {
+          "type": "string",
+          "description": "Custom event name when pixelEvent is set to Custom.",
+          "maxLength": 64
+        },
+        "pixelValue": {
+          "type": "string",
+          "description": "Optional monetary value string for conversion reporting.",
+          "maxLength": 20
+        },
+        "pixelCurrency": {
+          "type": "string",
+          "description": "ISO currency code for conversion value.",
+          "minLength": 3,
+          "maxLength": 6
+        },
+        "pixelDelay": {
+          "type": "integer",
+          "description": "Dispatch delay in milliseconds (100-2000) before redirecting after pixel fire."
+        },
+        "utmSource": {
+          "type": "string",
+          "description": "Default UTM source appended to CTA redirect URL.",
+          "maxLength": 80
+        },
+        "utmMedium": {
+          "type": "string",
+          "description": "Default UTM medium appended to CTA redirect URL.",
+          "maxLength": 80
+        },
+        "utmCampaign": {
+          "type": "string",
+          "description": "Default UTM campaign appended to CTA redirect URL.",
+          "maxLength": 80
+        },
+        "utmContent": {
+          "type": "string",
+          "description": "Default UTM content appended to CTA redirect URL.",
+          "maxLength": 80
+        },
+        "utmTerm": {
+          "type": "string",
+          "description": "Default UTM term appended to CTA redirect URL.",
+          "maxLength": 80
+        },
+        "bubbles": {
+          "type": "array",
+          "description": "Ordered list of auto-reply bubbles (1 to 10 items) with text and includeLink boolean."
+        },
+        "views": {
+          "type": "integer",
+          "description": "Total PageView count recorded for this link."
+        },
+        "clicks": {
+          "type": "integer",
+          "description": "Total CTA button clicks recorded for this link."
+        },
+        "fbclidHits": {
+          "type": "integer",
+          "description": "Total incoming visits carrying an fbclid parameter."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-modified timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "campaignName",
+        "brandName",
+        "eyebrow",
+        "headline",
+        "subtext",
+        "agentName",
+        "agentTitle",
+        "welcomeCardText",
+        "systemNotice",
+        "ctaLabel",
+        "brandColor",
+        "redirectUrl",
+        "pixelId",
+        "pixelEvent",
+        "customPixelEvent",
+        "pixelValue",
+        "pixelCurrency",
+        "pixelDelay",
+        "utmSource",
+        "utmMedium",
+        "utmCampaign",
+        "utmContent",
+        "utmTerm",
+        "bubbles",
+        "views",
+        "clicks",
+        "fbclidHits",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminMarker": {
+      "title": "AdminMarker",
+      "description": "Marker document granting platform admin privileges to a UID.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "maxLength": 200
+        }
+      },
+      "required": ["email"]
+    }
+  },
+  "firestore": {
+    "/campaigns/{campaignId}": {
+      "schema": {
+        "$ref": "#/entities/Campaign"
+      },
+      "description": "Support campaign configurations and live conversion counters keyed by campaign slug or 8-digit ID."
+    },
+    "/admins/{userId}": {
+      "schema": {
+        "$ref": "#/entities/AdminMarker"
+      },
+      "description": "Explicit admin role records."
+    }
+  }
+}

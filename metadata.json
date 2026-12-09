@@ -1,0 +1,6 @@
+{
+  "name": "LiveSupport Link Generator & Attribution Studio",
+  "description": "LiveChat-style customer support landing page generator with real-time Firestore analytics, Meta Pixel tracking, and fbclid conversion attribution.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
